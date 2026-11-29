@@ -1,1 +1,236 @@
 
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Mijn Winkel</title>
+<style>
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  padding: 20px;
+  padding-bottom: 100px;
+  background: #0f172a;
+  color: white;
+  font-family: -apple-system, Arial, sans-serif;
+}
+section {
+  background: #1e293b;
+  padding: 18px;
+  border-radius: 18px;
+  margin-bottom: 15px;
+}
+input, select, textarea, button {
+  width: 100%;
+  padding: 13px;
+  margin: 6px 0;
+  border: 0;
+  border-radius: 10px;
+  font-size: 16px;
+}
+button {
+  background: #2563eb;
+  color: white;
+  font-weight: bold;
+}
+nav {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  display: flex;
+  gap: 5px;
+  background: #1e293b;
+  padding: 10px;
+  padding-bottom: max(10px, env(safe-area-inset-bottom));
+}
+nav button {
+  font-size: 12px;
+}
+.page { display: none; }
+.active { display: block; }
+small { color: #94a3b8; }
+.delete { background: #b91c1c; }
+</style>
+</head>
+<body>
+
+<h1 id="shopTitle">Mijn Winkel</h1>
+
+<div id="home" class="page active">
+  <section>
+    <small>Producten in catalogus</small>
+    <h1 id="count">0</h1>
+  </section>
+  <section>
+    <h2>Welkom</h2>
+    <p>Beheer je productcatalogus vanuit één app.</p>
+  </section>
+</div>
+
+<div id="products" class="page">
+  <section>
+    <h2>Product toevoegen</h2>
+    <input id="name" placeholder="Productnaam">
+    <select id="category">
+      <option>Kleding</option>
+      <option>Woonaccessoires</option>
+      <option>Hobbyartikelen</option>
+      <option>Stoffen</option>
+      <option>Fournituren</option>
+    </select>
+    <input id="color" placeholder="Kleur">
+    <input id="material" placeholder="Materiaal">
+    <textarea id="description"
+      placeholder="Extra informatie"></textarea>
+    <button onclick="addProduct()">
+      Product toevoegen
+    </button>
+  </section>
+
+  <input id="search" placeholder="Product zoeken..."
+    oninput="render()">
+
+  <div id="list"></div>
+</div>
+
+<div id="settings" class="page">
+  <section>
+    <h2>Instellingen</h2>
+    <input id="shopName" placeholder="Winkelnaam">
+    <button onclick="saveSettings()">Opslaan</button>
+    <button onclick="exportData()">Back-up maken</button>
+  </section>
+</div>
+
+<nav>
+  <button onclick="showPage('home')">🏠 Overzicht</button>
+  <button onclick="showPage('products')">📦 Producten</button>
+  <button onclick="showPage('settings')">⚙️ Instellingen</button>
+</nav>
+
+<script>
+const el = id => document.getElementById(id);
+
+let products = JSON.parse(
+  localStorage.getItem("shopProducts") || "[]"
+);
+
+let shopName =
+  localStorage.getItem("shopName") || "Mijn Winkel";
+
+function showPage(id) {
+  document.querySelectorAll(".page").forEach(p =>
+    p.classList.remove("active")
+  );
+  el(id).classList.add("active");
+}
+
+function save() {
+  localStorage.setItem(
+    "shopProducts", JSON.stringify(products)
+  );
+  render();
+}
+
+function addProduct() {
+  const name = el("name").value.trim();
+  if (!name) {
+    alert("Vul een productnaam in.");
+    return;
+  }
+
+  products.push({
+    name: name,
+    category: el("category").value,
+    color: el("color").value,
+    material: el("material").value,
+    description: el("description").value
+  });
+
+  ["name","color","material","description"].forEach(
+    id => el(id).value = ""
+  );
+  save();
+}
+
+function render() {
+  el("shopTitle").textContent = shopName;
+  el("count").textContent = products.length;
+  el("list").replaceChildren();
+
+  const query = el("search").value.toLowerCase();
+
+  products.forEach((p,i) => {
+    if (!p.name.toLowerCase().includes(query)) return;
+
+    const card = document.createElement("section");
+
+    const heading = document.createElement("h2");
+    heading.textContent = p.name;
+    card.appendChild(heading);
+
+    [
+      p.category,
+      "Kleur: " + p.color,
+      "Materiaal: " + p.material,
+      p.description
+    ].forEach(value => {
+      const line = document.createElement("p");
+      line.textContent = value;
+      card.appendChild(line);
+    });
+
+    const edit = document.createElement("button");
+    edit.textContent = "Bewerken";
+    edit.onclick = () => {
+      const value = prompt("Productnaam", p.name);
+      if (value && value.trim()) {
+        p.name = value.trim();
+        save();
+      }
+    };
+
+    const remove = document.createElement("button");
+    remove.textContent = "Verwijderen";
+    remove.className = "delete";
+    remove.onclick = () => {
+      if (confirm("Product verwijderen?")) {
+        products.splice(i,1);
+        save();
+      }
+    };
+
+    card.append(edit, remove);
+    el("list").appendChild(card);
+  });
+}
+
+function saveSettings() {
+  shopName = el("shopName").value.trim() || "Mijn Winkel";
+  localStorage.setItem("shopName", shopName);
+  render();
+  alert("Instellingen opgeslagen!");
+}
+
+function exportData() {
+  const blob = new Blob(
+    [JSON.stringify({shopName,products},null,2)],
+    {type:"application/json"}
+  );
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = "winkel-backup.json";
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+el("shopName").value = shopName;
+render();
+</script>
+</body>
+</html>
+
